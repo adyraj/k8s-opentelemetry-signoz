@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  namespace: otel
+  name: otel-collector
+  labels:
+    app: otel-collector
+data:
+  config.yaml: |
+    receivers:
+      k8s_cluster:
+        collection_interval: 10s
+    processors:
+      batch:
+      resourcedetection:
+        detectors: [env, system, k8snode]
+        timeout: 2s
+        override: true
+      resource:
+        attributes:
+          - key: k8s.cluster.name
+            value: "kind-cluster-aditya"
+            action: upsert
+    exporters:
+      debug:
+      otlp:
+        endpoint: "ingest.<region>.signoz.cloud:443"
+        tls:
+          insecure: false
+        timeout: 20s # Adjust the timeout value as needed
+        headers:
+          "signoz-ingestion-key": "<SIGNOZ_INGESTION_KEY"
+    service:
+      pipelines:
+        metrics:
+          receivers: [k8s_cluster]
+          processors: [resourcedetection, resource, batch]
+          exporters: [debug, otlp]
+        logs:
+          receivers: [k8s_cluster]
+          processors: [resourcedetection, resource, batch]
+          exporters: [debug, otlp]
